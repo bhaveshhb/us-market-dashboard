@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>US Market Analytics — Russell 3000 Universe</title>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --header: #111d30;
+      --card: #121c2e;
+      --border: #263449;
+      --text: #e5edf7;
+      --muted: #91a2b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    header {
+      background: var(--header);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .title-block h1 {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+    }
+    .title-block .subtitle {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 2px;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .status-pill {
+      background: rgba(34, 197, 94, 0.14);
+      color: #4ade80;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .btn {
+      background: #1b2b44;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { background: #243858; border-color: var(--accent); }
+    .global-filter {
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      background: rgba(17, 29, 48, 0.96);
+      backdrop-filter: blur(6px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .range-group { display: flex; gap: 6px; flex-wrap: wrap; }
+    .range-btn {
+      background: #121c2e;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .range-btn.active, .range-btn:hover {
+      background: var(--accent);
+      color: #08101e;
+      border-color: var(--accent);
+    }
+    .container { max-width: 1520px; margin: 0 auto; padding: 18px 24px 40px; }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 950px) { .metrics { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 550px) { .metrics { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+    }
+    .kpi-label {
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      font-weight: 600;
+    }
+    .kpi-value {
+      font-size: 22px;
+      font-weight: 700;
+      margin: 4px 0 2px;
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-sub { color: var(--muted); font-size: 11px; }
+    .pos { color: var(--green); }
+    .neg { color: var(--red); }
+    .chart-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 950px) { .chart-grid { grid-template-columns: 1fr; } }
+    .chart-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .chart-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      color: var(--text);
+      margin-bottom: 8px;
+      padding-left: 4px;
+      border-left: 3px solid var(--accent);
+    }
+    .plot-box { width: 100%; height: 290px; }
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 22px 0 10px;
+    }
+    .section-header h2 {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+    }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input[type="text"], select {
+      background: #0e1726;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 5px 10px;
+      font-size: 12px;
+    }
+    .table-scroll {
+      max-height: 440px;
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--card);
+      margin-bottom: 20px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: "Arial Narrow", Arial, sans-serif;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    th, td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: right;
+      white-space: nowrap;
+    }
+    th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+    th {
+      position: sticky;
+      top: 0;
+      background: #162238;
+      color: var(--muted);
+      font-weight: 700;
+      cursor: pointer;
+      z-index: 2;
+    }
+    th:first-child, td:first-child {
+      position: sticky;
+      left: 0;
+      background: #142035;
+      z-index: 1;
+    }
+    th:first-child { z-index: 3; }
+    tr:hover td { background: rgba(56, 189, 248, 0.08); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title-block">
+      <h1>US MARKET ANALYTICS — RUSSELL 3000 UNIVERSE</h1>
+      <div class="subtitle" id="metaSubtitle">Loading latest post-close market dataset...</div>
+    </div>
+    <div class="header-actions">
+      <span class="status-pill" id="liveBadge">AUTO-UPDATED EOD</span>
+      <button class="btn" onclick="loadDashboardData(true)">Reload Latest Data</button>
+      <button class="btn" onclick="exportScreenerCSV()">Export Screener CSV</button>
+    </div>
+  </header>
+
+  <div class="global-filter">
+    <div id="rangeStatus" style="color: var(--muted); font-weight: 600;">Window: ALL Available Sessions</div>
+    <div class="range-group">
+      <button class="range-btn" data-days="21" onclick="setRange(21, this)">1M</button>
+      <button class="range-btn" data-days="63" onclick="setRange(63, this)">3M</button>
+      <button class="range-btn" data-days="126" onclick="setRange(126, this)">6M</button>
+      <button class="range-btn" data-days="189" onclick="setRange(189, this)">9M</button>
+      <button class="range-btn" data-days="252" onclick="setRange(252, this)">1Y</button>
+      <button class="range-btn active" data-days="0" onclick="setRange(0, this)">ALL</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="metrics" id="kpiGrid"></div>
+
+    <div class="chart-grid">
+      <div class="chart-card"><div class="chart-title">01 — CLV ANALYSIS (CLOSE LOCATION VALUE)</div><div id="chartClv" class="plot-box"></div></div>
+      <div class="chart-card"><div class="chart-title">02 — CUMULATIVE ADVANCE / DECLINE LINE</div><div id="chartAd" class="plot-box"></div></div>
+      <div class="chart-card"><div class="chart-title">03 — % STOCKS ABOVE 20 / 50 / 200 SMA</div><div id="chartSma" class="plot-box"></div></div>
+      <div class="chart-card"><div class="chart-title">04 — 4% INTRADAY BREAKOUTS VS BREAKDOWNS</div><div id="chartBo" class="plot-box"></div></div>
+      <div class="chart-card"><div class="chart-title">05 — NEW 52-WEEK HIGHS VS LOWS</div><div id="chartHl" class="plot-box"></div></div>
+      <div class="chart-card"><div class="chart-title">06 — VOLUME THRUST RATIO (1.5X / 0.5X)</div><div id="chartVol" class="plot-box"></div></div>
+    </div>
+
+    <div class="section-header">
+      <h2>Daily Market Breadth History (Latest 25 Sessions)</h2>
+    </div>
+    <div class="table-scroll">
+      <table id="breadthTable">
+        <thead>
+          <tr>
+            <th>Date</th><th>Universe</th><th>Advancing</th><th>Declining</th><th>Net A/D</th>
+            <th>Avg CLV</th><th>&gt;20 SMA %</th><th>&gt;50 SMA %</th><th>&gt;200 SMA %</th>
+            <th>Vol Ratio</th><th>4% Breakouts</th><th>4% Breakdowns</th><th>52W Highs</th><th>52W Lows</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <div class="section-header">
+      <h2>Sector Breadth &amp; Participation Breakdown</h2>
+    </div>
+    <div class="table-scroll">
+      <table id="sectorTable">
+        <thead>
+          <tr>
+            <th>Sector</th><th>Tracked</th><th>Advancing</th><th>Avg Chg %</th>
+            <th>&gt;20 SMA %</th><th>&gt;50 SMA %</th><th>&gt;200 SMA %</th><th>4% Breakouts</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <div class="section-header">
+      <h2>Active Breakout &amp; Momentum Screener</h2>
+      <div class="controls">
+        <input type="text" id="searchInput" placeholder="Filter ticker or sector..." oninput="renderScreener()" />
+        <select id="sectorFilter" onchange="renderScreener()"><option value="ALL">All Sectors</option></select>
+        <select id="signalFilter" onchange="renderScreener()">
+          <option value="ALL">All Signals</option>
+          <option value="4% Breakout">4% Breakout</option>
+          <option value="52W High">52W High</option>
+          <option value="High RVOL">High RVOL (&gt;1.5x)</option>
+        </select>
+      </div>
+    </div>
+    <div class="table-scroll">
+      <table id="screenerTable">
+        <thead>
+          <tr>
+            <th onclick="sortScreener('ticker')">Ticker</th>
+            <th onclick="sortScreener('sector')">Sector</th>
+            <th onclick="sortScreener('close')">Close ($)</th>
+            <th onclick="sortScreener('chg_pct')">1D Chg %</th>
+            <th onclick="sortScreener('clv')">CLV</th>
+            <th onclick="sortScreener('rvol')">Rel Vol</th>
+            <th onclick="sortScreener('dist_20sma')">vs 20SMA %</th>
+            <th onclick="sortScreener('dist_50sma')">vs 50SMA %</th>
+            <th>Signal</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    let MARKET_DATA = null;
+    let currentDays = 0;
+    let sortKey = 'chg_pct';
+    let sortAsc = false;
+
+    async function loadDashboardData(bustCache = false) {
+      const url = bustCache ? `data/market_data.json?t=${Date.now()}` : 'data/market_data.json';
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        MARKET_DATA = await res.json();
+        document.getElementById('metaSubtitle').textContent =
+          `As of US Close: ${MARKET_DATA.as_of_date} • ${MARKET_DATA.history.length} Sessions • ${MARKET_DATA.latest.total_stocks.toLocaleString()} Liquid US Equities Tracked • Updated ${MARKET_DATA.generated_at_utc}`;
+        populateSectorDropdown();
+        renderAll();
+      } catch (err) {
+        document.getElementById('metaSubtitle').textContent =
+          'Waiting for first GitHub Actions data build (data/market_data.json not generated yet).';
+      }
+    }
+
+    function setRange(days, btn) {
+      currentDays = days;
+      document.querySelectorAll('.range-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderCharts();
+    }
+
+    function renderAll() {
+      if (!MARKET_DATA) return;
+      renderKPIs();
+      renderCharts();
+      renderBreadthTable();
+      renderSectorTable();
+      renderScreener();
+    }
+
+    function renderKPIs() {
+      const L = MARKET_DATA.latest;
+      const kpis = [
+        { label: 'Total Tracked Stocks', val: L.total_stocks.toLocaleString(), sub: `As of ${MARKET_DATA.as_of_date}` },
+        { label: 'Advancing Issues', val: L.advancing.toLocaleString(), sub: `${((L.advancing/L.total_stocks)*100).toFixed(1)}% of universe`, cls: 'pos' },
+        { label: 'Declining Issues', val: L.declining.toLocaleString(), sub: `${((L.declining/L.total_stocks)*100).toFixed(1)}% of universe`, cls: 'neg' },
+        { label: 'Above 20-Day SMA', val: `${L.pct_above_20sma.toFixed(2)}%`, sub: `50 SMA: ${L.pct_above_50sma.toFixed(1)}% | 200 SMA: ${L.pct_above_200sma.toFixed(1)}%` },
+        { label: 'Volume Thrust Ratio', val: L.vol_ratio.toFixed(3), sub: '1.5X Up-Vol / 0.5X Down-Vol' },
+        { label: '4% Intraday Breakouts', val: L.breakouts_4pct.toLocaleString(), sub: `Breakdowns: ${L.breakdowns_4pct.toLocaleString()}`, cls: 'pos' },
+        { label: 'New 52-Week Highs', val: L.new_52w_highs.toLocaleString(), sub: `New 52W Lows: ${L.new_52w_lows.toLocaleString()}`, cls: 'pos' },
+        { label: 'Mean Universe CLV', val: L.avg_clv.toFixed(3), sub: 'Close Location Value (-1 to +1)' }
+      ];
+      document.getElementById('kpiGrid').innerHTML = kpis.map(k => `
+        <div class="card">
+          <div class="kpi-label">${k.label}</div>
+          <div class="kpi-value ${k.cls || ''}">${k.val}</div>
+          <div class="kpi-sub">${k.sub}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderCharts() {
+      const full = MARKET_DATA.history;
+      const slice = currentDays > 0 ? full.slice(-currentDays) : full;
+      document.getElementById('rangeStatus').textContent =
+        `Window: ${slice[0].date} to ${slice[slice.length - 1].date} (${slice.length} Sessions)`;
+
+      const dates = slice.map(d => d.date);
+      const baseLayout = {
+        paper_bgcolor: 'rgba(0,0,0,0)',
+        plot_bgcolor: 'rgba(0,0,0,0)',
+        font: { color: '#91a2b8', size: 11 },
+        margin: { t: 12, r: 14, b: 32, l: 44 },
+        xaxis: { gridcolor: '#1e2c42', showgrid: true },
+        yaxis: { gridcolor: '#1e2c42', showgrid: true },
+        legend: { orientation: 'h', y: 1.12, x: 0 }
+      };
+      const cfg = { responsive: true, displayModeBar: false };
+
+      Plotly.newPlot('chartClv', [{
+        x: dates, y: slice.map(d => d.avg_clv), type: 'bar', name: 'Avg CLV',
+        marker: { color: slice.map(d => d.avg_clv >= 0 ? '#22c55e' : '#ef4444') }
+      }], baseLayout, cfg);
+
+      Plotly.newPlot('chartAd', [{
+        x: dates, y: slice.map(d => d.cum_ad), type: 'scatter', mode: 'lines', name: 'Cum A/D',
+        line: { color: '#38bdf8', width: 2 }, fill: 'tozeroy', fillcolor: 'rgba(56,189,248,0.1)'
+      }], baseLayout, cfg);
+
+      Plotly.newPlot('chartSma', [
+        { x: dates, y: slice.map(d => d.pct_above_20sma), name: '>20 SMA %', line: { color: '#38bdf8', width: 1.8 } },
+        { x: dates, y: slice.map(d => d.pct_above_50sma), name: '>50 SMA %', line: { color: '#f59e0b', width: 1.8 } },
+        { x: dates, y: slice.map(d => d.pct_above_200sma), name: '>200 SMA %', line: { color: '#22c55e', width: 1.8 } }
+      ], baseLayout, cfg);
+
+      Plotly.newPlot('chartBo', [
+        { x: dates, y: slice.map(d => d.breakouts_4pct), type: 'bar', name: '4% Breakouts', marker: { color: '#22c55e' } },
+        { x: dates, y: slice.map(d => -d.breakdowns_4pct), type: 'bar', name: '4% Breakdowns', marker: { color: '#ef4444' } }
+      ], { ...baseLayout, barmode: 'relative' }, cfg);
+
+      Plotly.newPlot('chartHl', [
+        { x: dates, y: slice.map(d => d.new_52w_highs), name: '52W Highs', line: { color: '#22c55e', width: 2 } },
+        { x: dates, y: slice.map(d => d.new_52w_lows), name: '52W Lows', line: { color: '#ef4444', width: 2 } }
+      ], baseLayout, cfg);
+
+      Plotly.newPlot('chartVol', [{
+        x: dates, y: slice.map(d => d.vol_ratio), type: 'scatter', mode: 'lines', name: '1.5X/0.5X Vol Ratio',
+        line: { color: '#a855f7', width: 2 }
+      }], baseLayout, cfg);
+    }
+
+    function renderBreadthTable() {
+      const rows = [...MARKET_DATA.history].reverse().slice(0, 25);
+      document.querySelector('#breadthTable tbody').innerHTML = rows.map(r => `
+        <tr>
+          <td>${r.date}</td>
+          <td>${r.total_stocks}</td>
+          <td class="pos">${r.advancing}</td>
+          <td class="neg">${r.declining}</td>
+          <td class="${r.advancing - r.declining >= 0 ? 'pos' : 'neg'}">${r.advancing - r.declining}</td>
+          <td>${r.avg_clv.toFixed(3)}</td>
+          <td>${r.pct_above_20sma.toFixed(1)}%</td>
+          <td>${r.pct_above_50sma.toFixed(1)}%</td>
+          <td>${r.pct_above_200sma.toFixed(1)}%</td>
+          <td>${r.vol_ratio.toFixed(2)}</td>
+          <td class="pos">${r.breakouts_4pct}</td>
+          <td class="neg">${r.breakdowns_4pct}</td>
+          <td class="pos">${r.new_52w_highs}</td>
+          <td class="neg">${r.new_52w_lows}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderSectorTable() {
+      document.querySelector('#sectorTable tbody').innerHTML = MARKET_DATA.sectors.map(s => `
+        <tr>
+          <td><strong>${s.sector}</strong></td>
+          <td>${s.count}</td>
+          <td>${s.advancing}</td>
+          <td class="${s.avg_chg >= 0 ? 'pos' : 'neg'}">${s.avg_chg >= 0 ? '+' : ''}${s.avg_chg.toFixed(2)}%</td>
+          <td>${s.pct_20sma.toFixed(1)}%</td>
+          <td>${s.pct_50sma.toFixed(1)}%</td>
+          <td>${s.pct_200sma.toFixed(1)}%</td>
+          <td class="pos">${s.breakouts}</td>
+        </tr>
+      `).join('');
+    }
+
+    function populateSectorDropdown() {
+      const sel = document.getElementById('sectorFilter');
+      const existing = new Set(['ALL']);
+      MARKET_DATA.sectors.forEach(s => {
+        if (!existing.has(s.sector)) {
+          existing.add(s.sector);
+          const opt = document.createElement('option');
+          opt.value = s.sector;
+          opt.textContent = s.sector;
+          sel.appendChild(opt);
+        }
+      });
+    }
+
+    function sortScreener(key) {
+      if (sortKey === key) sortAsc = !sortAsc;
+      else { sortKey = key; sortAsc = false; }
+      renderScreener();
+    }
+
+    function renderScreener() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const sec = document.getElementById('sectorFilter').value;
+      const sig = document.getElementById('signalFilter').value;
+
+      let list = MARKET_DATA.screener.filter(item => {
+        if (q && !item.ticker.toLowerCase().includes(q) && !item.sector.toLowerCase().includes(q)) return false;
+        if (sec !== 'ALL' && item.sector !== sec) return false;
+        if (sig !== 'ALL' && !item.signal.includes(sig)) return false;
+        return true;
+      });
+
+      list.sort((a, b) => {
+        const va = a[sortKey], vb = b[sortKey];
+        if (typeof va === 'string') return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+        return sortAsc ? va - vb : vb - va;
+      });
+
+      document.querySelector('#screenerTable tbody').innerHTML = list.slice(0, 150).map(s => `
+        <tr>
+          <td><strong>${s.ticker}</strong></td>
+          <td>${s.sector}</td>
+          <td>$${s.close.toFixed(2)}</td>
+          <td class="${s.chg_pct >= 0 ? 'pos' : 'neg'}">${s.chg_pct >= 0 ? '+' : ''}${s.chg_pct.toFixed(2)}%</td>
+          <td>${s.clv.toFixed(2)}</td>
+          <td>${s.rvol.toFixed(2)}x</td>
+          <td>${s.dist_20sma >= 0 ? '+' : ''}${s.dist_20sma.toFixed(1)}%</td>
+          <td>${s.dist_50sma >= 0 ? '+' : ''}${s.dist_50sma.toFixed(1)}%</td>
+          <td>${s.signal}</td>
+        </tr>
+      `).join('');
+    }
+
+    function exportScreenerCSV() {
+      if (!MARKET_DATA) return;
+      const headers = ['Ticker','Sector','Close','ChgPct','CLV','RelVol','Dist20SMA','Dist50SMA','Signal'];
+      const lines = [headers.join(',')].concat(
+        MARKET_DATA.screener.map(r => [r.ticker, `"${r.sector}"`, r.close, r.chg_pct, r.clv, r.rvol, r.dist_20sma, r.dist_50sma, `"${r.signal}"`].join(','))
+      );
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `US_Market_Screener_${MARKET_DATA.as_of_date}.csv`;
+      a.click();
+    }
+
+    loadDashboardData();
+  </script>
+</body>
+</html>
