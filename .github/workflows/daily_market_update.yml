@@ -1,0 +1,51 @@
+name: Daily US Market Close Update & Push Notification
+
+on:
+  schedule:
+    # Runs Monday-Friday at 21:45 UTC (4:45 PM ET / 3:15 AM IST) after US market close
+    - cron: '45 21 * * 1-5'
+  workflow_dispatch: # Allows manual 1-click run anytime from GitHub
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  build-and-notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install yfinance pandas numpy
+
+      - name: Fetch US Market Data & Compute Breadth
+        run: python scripts/update_market_data.py
+
+      - name: Commit updated market_data.json
+        run: |
+          git config user.name "Market Bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add data/market_data.json
+          git commit -m "Update US market data $(date -u +'%Y-%m-%d')" || echo "No changes"
+          git push
+
+      - name: Send Phone Push Notification via ntfy
+        if: env.NTFY_TOPIC != ''
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          DASHBOARD_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+        run: |
+          curl -H "Title: US Market Close Report Ready" \
+               -H "Priority: high" \
+               -H "Tags: chart_with_upwards_trend" \
+               -H "Click: $DASHBOARD_URL" \
+               -d "Final US market breadth & breakout data is live. Tap to open your dashboard: $DASHBOARD_URL" \
+               "https://ntfy.sh/$NTFY_TOPIC"
